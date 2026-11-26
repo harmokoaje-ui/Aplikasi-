@@ -1,0 +1,195 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validators ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 120)) &&
+             data.darkMode is bool &&
+             data.defaultResolution in ['4K', '1080p', '720p'];
+    }
+
+    function isValidVideoProject(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.collaboratorIds is list && data.collaboratorIds.size() >= 1 && data.collaboratorIds.size() <= 10 &&
+             data.collaboratorIds[0] is string &&
+             data.ownerId in data.collaboratorIds &&
+             data.inviteCode is string && data.inviteCode.size() >= 6 && data.inviteCode.size() <= 16 &&
+             data.inviteCode.matches('^[A-Z0-9]+$') &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.projectType in ['video', 'photo_cinema'] &&
+             data.templateId is string && data.templateId.size() >= 1 && data.templateId.size() <= 64 &&
+             data.aspectRatio in ['9:16', '16:9', '1:1', '2.39:1'] &&
+             data.exportResolution in ['4K', '1080p', '720p'] &&
+             data.stabilizerEnabled is bool &&
+             data.stabilizerStrength is number && data.stabilizerStrength >= 0.0 && data.stabilizerStrength <= 1.0 &&
+             data.cinemaEffect is string && data.cinemaEffect.size() <= 64 &&
+             data.colorFilter is string && data.colorFilter.size() <= 64 &&
+             data.transitionStyle is string && data.transitionStyle.size() <= 64 &&
+             data.musicTrackId is string && data.musicTrackId.size() <= 64 &&
+             data.musicVolume is number && data.musicVolume >= 0.0 && data.musicVolume <= 1.0 &&
+             data.beatSyncEnabled is bool &&
+             data.watermarkEnabled is bool &&
+             data.watermarkText is string && data.watermarkText.size() <= 60 &&
+             data.watermarkPosition in ['bottom_right', 'top_left', 'center'] &&
+             data.clips is list && data.clips.size() <= 25 &&
+             (data.clips.size() == 0 || data.clips[0] is map) &&
+             data.voiceovers is list && data.voiceovers.size() <= 25 &&
+             (data.voiceovers.size() == 0 || data.voiceovers[0] is map) &&
+             data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+             data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 80 &&
+             data.lastSyncAction is string && data.lastSyncAction.size() <= 140;
+    }
+
+    function isValidProjectInvite(data) {
+      return data.inviteCode is string && data.inviteCode.size() >= 6 && data.inviteCode.size() <= 16 &&
+             data.inviteCode.matches('^[A-Z0-9]+$') &&
+             data.projectId is string && isValidId(data.projectId) &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.projectTitle is string && data.projectTitle.size() >= 1 && data.projectTitle.size() <= 100;
+    }
+
+    // --- Collection: /users/{userId} ---
+    match /users/{userId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'darkMode', 'defaultResolution', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'darkMode', 'defaultResolution', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'darkMode', 'defaultResolution', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // --- Collection: /projects/{projectId} ---
+    match /projects/{projectId} {
+      allow get: if isSignedIn() &&
+                    isValidId(projectId) &&
+                    (existing().ownerId == request.auth.uid || request.auth.uid in existing().collaboratorIds);
+
+      allow list: if isSignedIn() &&
+                     (existing().ownerId == request.auth.uid || request.auth.uid in existing().collaboratorIds);
+
+      allow create: if isSignedIn() &&
+                       isValidId(projectId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       request.auth.uid in incoming().collaboratorIds &&
+                       incoming().updatedBy == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'collaboratorIds', 'inviteCode', 'title', 'projectType',
+                         'templateId', 'aspectRatio', 'exportResolution', 'stabilizerEnabled',
+                         'stabilizerStrength', 'cinemaEffect', 'colorFilter', 'transitionStyle',
+                         'musicTrackId', 'musicVolume', 'beatSyncEnabled', 'watermarkEnabled',
+                         'watermarkText', 'watermarkPosition', 'clips', 'voiceovers',
+                         'updatedBy', 'updatedByName', 'lastSyncAction', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'collaboratorIds', 'inviteCode', 'title', 'projectType',
+                         'templateId', 'aspectRatio', 'exportResolution', 'stabilizerEnabled',
+                         'stabilizerStrength', 'cinemaEffect', 'colorFilter', 'transitionStyle',
+                         'musicTrackId', 'musicVolume', 'beatSyncEnabled', 'watermarkEnabled',
+                         'watermarkText', 'watermarkPosition', 'clips', 'voiceovers',
+                         'updatedBy', 'updatedByName', 'lastSyncAction', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidVideoProject(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(projectId) &&
+                       isValidVideoProject(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedBy == request.auth.uid &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (
+                         // Action 1: Owner or existing collaborator edits project timeline/settings
+                         (
+                           (existing().ownerId == request.auth.uid || request.auth.uid in existing().collaboratorIds) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'projectType', 'templateId', 'aspectRatio', 'exportResolution',
+                             'stabilizerEnabled', 'stabilizerStrength', 'cinemaEffect', 'colorFilter',
+                             'transitionStyle', 'musicTrackId', 'musicVolume', 'beatSyncEnabled',
+                             'watermarkEnabled', 'watermarkText', 'watermarkPosition',
+                             'clips', 'voiceovers', 'updatedBy', 'updatedByName', 'lastSyncAction', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 2: Authenticated user joins as collaborator using valid invite code
+                         (
+                           incoming().inviteCode == existing().inviteCode &&
+                           incoming().collaboratorIds.size() == existing().collaboratorIds.size() + 1 &&
+                           incoming().collaboratorIds.hasAll(existing().collaboratorIds) &&
+                           request.auth.uid in incoming().collaboratorIds &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'collaboratorIds', 'updatedBy', 'updatedByName', 'lastSyncAction', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+    }
+
+    // --- Collection: /project_invites/{inviteCode} ---
+    match /project_invites/{inviteCode} {
+      allow get: if isSignedIn() && isValidId(inviteCode);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(inviteCode) &&
+                       incoming().inviteCode == inviteCode &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll(['inviteCode', 'projectId', 'ownerId', 'projectTitle', 'createdAt']) &&
+                       incoming().keys().hasOnly(['inviteCode', 'projectId', 'ownerId', 'projectTitle', 'createdAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidProjectInvite(incoming()) &&
+                       exists(/databases/$(database)/documents/projects/$(incoming().projectId)) &&
+                       get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.ownerId == request.auth.uid;
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() && isValidId(inviteCode) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

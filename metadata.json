@@ -1,0 +1,6 @@
+{
+  "name": "Bukhori Editor",
+  "description": "Editor video dan pembuat video foto sinematik profesional dengan ekspor 4K, transisi mulus, sinkronisasi musik otomatis, stabilizer, watermark kustom, dan kolaborasi awan real-time.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

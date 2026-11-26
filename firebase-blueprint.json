@@ -1,0 +1,231 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Bukhori Editor user profile and studio preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in collaboration sessions."
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional user email address."
+        },
+        "darkMode": {
+          "type": "boolean",
+          "description": "Whether night/dark studio mode is enabled."
+        },
+        "defaultResolution": {
+          "type": "string",
+          "enum": ["4K", "1080p", "720p"],
+          "description": "Preferred export resolution."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "displayName", "darkMode", "defaultResolution", "createdAt", "updatedAt"]
+    },
+    "VideoProject": {
+      "title": "VideoProject",
+      "description": "Cloud-synced video or photo-to-video editing project with timeline clips, voiceovers, filters, stabilizer, watermark, and collaborator access.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the project owner."
+        },
+        "collaboratorIds": {
+          "type": "array",
+          "description": "Bounded list (<= 10) of authorized collaborator UIDs including ownerId."
+        },
+        "inviteCode": {
+          "type": "string",
+          "description": "Shareable collaboration invite code."
+        },
+        "title": {
+          "type": "string",
+          "description": "Project title."
+        },
+        "projectType": {
+          "type": "string",
+          "enum": ["video", "photo_cinema"],
+          "description": "Editing mode: full video editor or photo-to-video cinema template."
+        },
+        "templateId": {
+          "type": "string",
+          "description": "Selected template identifier."
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["9:16", "16:9", "1:1", "2.39:1"],
+          "description": "Canvas aspect ratio."
+        },
+        "exportResolution": {
+          "type": "string",
+          "enum": ["4K", "1080p", "720p"],
+          "description": "Target export resolution."
+        },
+        "stabilizerEnabled": {
+          "type": "boolean",
+          "description": "Whether video stabilizer is active."
+        },
+        "stabilizerStrength": {
+          "type": "number",
+          "description": "Stabilization smoothing strength from 0.0 to 1.0."
+        },
+        "cinemaEffect": {
+          "type": "string",
+          "description": "Active cinema-grade film effect preset."
+        },
+        "colorFilter": {
+          "type": "string",
+          "description": "Active color grading filter preset."
+        },
+        "transitionStyle": {
+          "type": "string",
+          "description": "Smooth transition preset between clips."
+        },
+        "musicTrackId": {
+          "type": "string",
+          "description": "Selected background music track ID."
+        },
+        "musicVolume": {
+          "type": "number",
+          "description": "Background music gain from 0.0 to 1.0."
+        },
+        "beatSyncEnabled": {
+          "type": "boolean",
+          "description": "Whether photo/clip cuts auto-sync to music beats."
+        },
+        "watermarkEnabled": {
+          "type": "boolean",
+          "description": "Whether custom watermark is rendered."
+        },
+        "watermarkText": {
+          "type": "string",
+          "description": "Custom watermark label."
+        },
+        "watermarkPosition": {
+          "type": "string",
+          "enum": ["bottom_right", "top_left", "center"],
+          "description": "Watermark overlay position."
+        },
+        "clips": {
+          "type": "array",
+          "description": "Timeline video/photo clips (<= 25)."
+        },
+        "voiceovers": {
+          "type": "array",
+          "description": "Timeline microphone voiceover narration tracks with noise reduction settings (<= 25)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "UID of the collaborator who made the most recent edit."
+        },
+        "updatedByName": {
+          "type": "string",
+          "description": "Display name of the most recent editor."
+        },
+        "lastSyncAction": {
+          "type": "string",
+          "description": "Human-readable description of the latest synced edit."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "ownerId",
+        "collaboratorIds",
+        "inviteCode",
+        "title",
+        "projectType",
+        "templateId",
+        "aspectRatio",
+        "exportResolution",
+        "stabilizerEnabled",
+        "stabilizerStrength",
+        "cinemaEffect",
+        "colorFilter",
+        "transitionStyle",
+        "musicTrackId",
+        "musicVolume",
+        "beatSyncEnabled",
+        "watermarkEnabled",
+        "watermarkText",
+        "watermarkPosition",
+        "clips",
+        "voiceovers",
+        "updatedBy",
+        "updatedByName",
+        "lastSyncAction",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProjectInvite": {
+      "title": "ProjectInvite",
+      "description": "Lookup record mapping a collaboration invite code to a VideoProject ID.",
+      "type": "object",
+      "properties": {
+        "inviteCode": {
+          "type": "string",
+          "description": "Uppercase alphanumeric invite code."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Target VideoProject document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the project owner."
+        },
+        "projectTitle": {
+          "type": "string",
+          "description": "Title of the shared project."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["inviteCode", "projectId", "ownerId", "projectTitle", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and studio theme preferences."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/VideoProject" },
+      "description": "Collaborative video and photo-to-video editing projects."
+    },
+    "/project_invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/ProjectInvite" },
+      "description": "Direct-lookup collaboration invites keyed by invite code."
+    }
+  }
+}
